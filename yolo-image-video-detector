@@ -1,0 +1,107 @@
+import cv2
+from ultralytics import YOLO
+#__________________________________________________________________________________________
+
+class_yolo = YOLO('rtdetr-x.pt')
+
+image_video = input("Choose between a image or a video: ").strip().lower()
+
+# image
+
+if image_video == "image":
+    image = input("Enter the name of the image: ").lower()
+    formats = input("Enter the format of the file (jpg, png): ").lower()
+    file = f"{image}.{formats}"
+    frame = cv2.imread(file)
+    if frame is not None:
+        # Request dimensions and change size
+        height = int(input("Enter the height of the image: "))
+        width = int(input("Enter the width of the image: "))
+        new_frame = cv2.resize(frame, (width, height))
+
+        results = class_yolo(new_frame)
+        
+        # Modified
+        annotated_frame = results[0].plot()
+        
+        # shows
+        cv2.imshow("Detection YOLO sur image", annotated_frame)
+        cv2.waitKey(0)
+        cv2.destroyAllWindows()
+    else:
+        print("Error: Unable to load the image.")
+        exit()
+
+# video
+
+elif image_video == "video":
+    video = input("Enter the name of the video: ").lower()
+    formats = input("Enter the format of the file (mp4, avi): ").lower()
+    fps = int(input("Enter the frames per second (fps) of the video: "))
+    height = int(input("Enter the height of the video: "))
+    width = int(input("Enter the width of the video: "))
+    file = f"{video}.{formats}"
+    speed = input("Choose playback speed (slow, medium, fast): ").strip().lower()
+    cap = cv2.VideoCapture(file)
+    
+    if not cap.isOpened():
+        print(f"Error: Unable to open the video file '{file}'")
+    else:
+        # Base frame duration in milliseconds
+        base_fps = fps if fps > 0 else 30
+        base_delay = 1000 / base_fps
+
+        # Adjust delay based on chosen speed
+        if speed == "slow":
+            delay = max(1, int(base_delay * 2.0))   # Slow motion (longer delay between frames)
+        elif speed == "fast":
+            delay = max(1, int(base_delay * 0.5))   # Fast motion (shorter delay between frames)
+        else:
+            delay = max(1, int(base_delay))         # Medium / Normal speed
+
+        while True:
+            ret, frame = cap.read()
+            if not ret:
+                break
+        
+            new_frame = cv2.resize(frame, (width, height))
+            results = class_yolo(new_frame)
+        
+            # Modified
+            annotated_frame = results[0].plot()
+        
+            # shows
+            cv2.imshow("Detection YOLO sur video", annotated_frame)
+            
+            # Wait for key press using dynamic speed delay
+            key = cv2.waitKey(delay) & 0xFF
+            
+            # "x" is the video stop button
+            if key == ord('x'): 
+                print("Video is stopped.")
+                break
+                
+            # 'p' or 'ESC' is the video pause button
+            elif key == ord('p') or key == 27: 
+                print("Video is paused. Press 'p' to resume or 'x' to stop.")
+                while True:
+                    key2 = cv2.waitKey(1) & 0xFF
+                    # Resume video
+                    if key2 == ord('p') or key2 == 27: 
+                        print("Video is resumed.")
+                        break
+                    # Stop video completely while paused
+                    elif key2 == ord('x'): 
+                        print("Video is stopped.")
+                        key = ord('x')  # Set key to 'x' to break the outer loop
+                        break
+                
+                # If 'x' was pressed during pause, break the main loop
+                if key == ord('x'):
+                    break
+
+        cap.release()
+        cv2.destroyAllWindows()
+
+else:
+    print("Invalid input. Please type 'image' or 'video'.")
